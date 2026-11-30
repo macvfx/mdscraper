@@ -1,0 +1,11 @@
+# fact=field, one per line. Leave the field empty, or the line out, when the index has no field for it.
+# Facts: mdscraper.sh --facts. Stored field names: nsdchat -c ArchiveIndex <index> keys
+frame_size=user_framesize
+codec=user_codec
+fps=user_framerate
+duration_s=
+start_tc=
+# set.ffprobe=/usr/local/aw/bin/ffprobe
+# set.exiftool=/usr/local/bin/exiftool
+# set.limit=20
+# set.logdir=/var/log

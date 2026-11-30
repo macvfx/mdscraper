@@ -1,0 +1,6 @@
+# The three fields Archiware's sample exiftool.sh fills, so a site can switch without changing its index.
+# The fields were made in P5's web interface as imagesize, codec and duration, so P5 stores user_...
+# Values differ from exiftool.sh: no trailing spaces, the real codec, the true MXF height.
+frame_size=user_imagesize
+codec=user_codec
+duration_text=user_duration

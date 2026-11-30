@@ -1,0 +1,13 @@
+# CopyTrust's fields, as made over REST (no user_ prefix).
+# CopyTrust sends these itself, and P5 8.0.6 skips the script for a file that arrives with metadata. So this is for files
+# archived another way.
+frame_size=CT_FRAME
+kind=CT_KIND
+codec=CT_CODEC
+fps=CT_FPS
+start_tc=CT_TC
+reel=CT_REEL
+camera=CT_CAMERA
+capture_date=CT_DATE
+# CT_DATE is the UTC day, as CopyTrust writes it. Remove the # for the local day instead.
+# set.dates=local
