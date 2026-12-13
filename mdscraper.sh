@@ -29,7 +29,7 @@
 # Why it always exits 0: P5 throws away a file's values when the script exits non-zero.
 # Why ffprobe first: for video, ExifTool gives an MXF's coded height (1088) and, for many files,
 # the encoder's name as the codec. ExifTool is used for stills, and to fill what ffprobe lacks.
-VERSION="0.6.0"
+VERSION="0.6.1"
 
 # Speed: P5 runs this on one file after another, so what it costs to start matters more than the
 # reading. Each small program started costs a few milliseconds: shell built-ins are used instead,
