@@ -185,9 +185,9 @@ if [ -n "$LIST" ]; then
 else
     names=(); for e in $(/bin/bash "$MD" --extensions); do
         [ ${#names[@]} -eq 0 ] || names+=(-o); names+=(-iname "*.$e"); done
-    # Stays on the folder's own volume; hidden files and folders are left out. A path with a line break
-    # cannot be listed, so it is left out too.
-    scan() { find -x "${ROOTS[@]}" -name '.?*' -prune -o -type f ! -path $'*\n*' \( "${names[@]}" \) -print 2> "$W/finderr" \
+    # Stays on the folder's own volume; hidden files and folders, and Synology's @eaDir thumbnail folders, are
+    # left out. A path with a line break cannot be listed, so it is left out too.
+    scan() { find -x "${ROOTS[@]}" \( -name '.?*' -o -name '@eaDir' \) -prune -o -type f ! -path $'*\n*' \( "${names[@]}" \) -print 2> "$W/finderr" \
         | awk '{ print; if (NR%200==0) { printf "\r%d found so far", NR > "/dev/stderr" } } END { if (NR>=200) print "" > "/dev/stderr" }'; }
     if [ -n "$LIMIT" ]; then scan | head -n "$LIMIT" > "$W/found"; else scan > "$W/found"; fi
 fi

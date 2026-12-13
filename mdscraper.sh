@@ -331,6 +331,9 @@ one_file() {
     if [ -n "$MAP_FATAL" ]; then oneline "$MAP_FATAL"; log "NONE (0s) reason=\"$ONE\" input=\"$shown\""; return; fi
     if [ -L "$f" ]; then log "SKIP reason=\"symbolic link\" input=\"$shown\""; return; fi
     if [ ! -f "$f" ]; then log "SKIP reason=\"not a file, or not there\" input=\"$shown\""; return; fi
+    # A Synology NAS keeps thumbnails in @eaDir folders under the media's own names and extensions: not media,
+    # and nothing true to read. Nothing is sent for them, not even the path.
+    case "$f" in */@eaDir/*) log "SKIP reason=\"Synology @eaDir folder\" input=\"$shown\""; return;; esac
     # A path with a line break or another control character is not sent: it could only be sent changed.
     if needs "$PATH_FACT" && ! [[ $f == *[[:cntrl:]]* ]] && printf '%s' "$f" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1; then F_source_path="$f"; fi
     [ -s "$f" ] || skip="empty file"

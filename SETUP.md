@@ -81,6 +81,9 @@ Check it:
 
 In the plan's **User Defined Metadata Import Scripts**: the extensions, the script's path, and a time limit of 60 seconds (its own limit is 25).
 
+On a Synology share, exclude `@eaDir` folders in the plan. They hold the NAS's thumbnails under the media's names and extensions; the
+script skips them, but P5 would still archive them.
+
 Archive one or two files. The job report should say `1/1 file metadata loaded`, and `/var/log/mdscraper-DATE.log` on the Mac that ran it what was sent.
 Read the fields back in P5: the log says what was sent, not what was stored.
 
@@ -156,7 +159,8 @@ A search for an exact codec may need both the old and new words.
 ## Good to know
 
 - It always exits 0: P5 throws a file's values away when a script fails.
-- A link is skipped. An empty file or a type it does not read gets nothing, or only its path when the map sends it.
+- A link is skipped, and so is anything in a Synology `@eaDir` folder (the NAS's thumbnails, under the media's names), with nothing sent.
+- An empty file or a type it does not read gets nothing, or only its path when the map sends it.
 - `CT_ASSET`, `CT_XXH64`, `CT_STATE` and `CT_CARD` are never written.
 - A proxy or transcode has its own creation date as its capture date.
 - The log holds file paths: keep it private.

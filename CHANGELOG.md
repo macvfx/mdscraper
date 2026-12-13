@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- **Synology `@eaDir` thumbnails were read as media.** A Synology NAS writes thumbnails into `@eaDir` folders under the media's own names and
+  extensions, so P5 ran the script on them and they got the values of a thumbnail, or of an unreadable stub. `mdscraper.sh` now skips a path with an
+  `@eaDir` folder and sends nothing, not even `source_path`; the log says `SKIP reason="Synology @eaDir folder"`. `mdscraper-batch.sh` leaves the
+  folders out of its listing. P5 still archives the files: exclude `@eaDir` in the plan. 3 tests.
+
 ## 0.6.0 (beta)
 
 First public version.

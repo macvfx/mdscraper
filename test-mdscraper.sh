@@ -73,6 +73,9 @@ echo junk > "$T/m/bad.mov"; : > "$T/m/empty.mov"; echo t > "$T/m/n.txt"; ln -s b
 for f in bad.mov empty.mov n.txt link.mov nothere.mov; do
     o=$(run /bin/bash "$S" --map "$T/all.map" "$T/m/$f" 2>"$T/err"); ok "exit 0: $f" "$?" 0; ok "silent: $f" "$o$(cat "$T/err")" ""
 done
+mkdir "$T/m/@eaDir"; cp "$T/m/bad.mov" "$T/m/@eaDir/bad.mov"; printf 'kind=user_kind\nsource_path=description\n' > "$T/ea.map"; chmod 644 "$T/ea.map"
+o=$(run /bin/bash "$S" --map "$T/ea.map" "$T/m/@eaDir/bad.mov" 2>"$T/err"); ok "@eaDir: exit 0, nothing sent, not even the path" "$?$o$(cat "$T/err")" 0
+has "@eaDir is logged as a skip" "$(lastlog)" 'SKIP reason="Synology @eaDir folder"'
 o=$(run /bin/bash "$S" 2>&1); ok "no arguments" "$?$o" 0
 o=$(run /bin/bash "$S" --map "$T/none.map" "$T/m/bad.mov" 2>&1); ok "no map" "$?$o" 0; has "no map is logged" "$(lastlog)" "no readable map"
 o=$(run MDSCRAPER_FFPROBE=/nope /bin/bash "$S" --map "$T/all.map" "$T/m/bad.mov" 2>&1); ok "no ffprobe" "$?$o" 0; has "no ffprobe is logged" "$(lastlog)" "ffprobe not found"
@@ -165,13 +168,13 @@ mkdir "$T/old"; cp "$S" "$T/old/exiftool.sh"; cp "$HERE/exiftool-sh.map" "$T/old
 # --- the batch
 B="$HERE/mdscraper-batch.sh"; O="$T/out"; mkdir "$O" "$T/b" "$T/b/sub, \"x\"" "$T/b/.hidden"
 for i in 1 2 3 4 5 6; do echo "junk $i" > "$T/b/f $i.mov"; done
-echo j > "$T/b/sub, \"x\"/=q,\"r\".MXF"; echo j > "$T/b/.hidden/no.mov"; echo j > "$T/b/._f 1.mov"; echo j > "$T/b/n.txt"; : > "$T/b/e.wav"; ln -s "f 1.mov" "$T/b/l.mov"
+echo j > "$T/b/sub, \"x\"/=q,\"r\".MXF"; echo j > "$T/b/.hidden/no.mov"; echo j > "$T/b/._f 1.mov"; echo j > "$T/b/n.txt"; mkdir "$T/b/@eaDir"; echo j > "$T/b/@eaDir/thumb.mov"; : > "$T/b/e.wav"; ln -s "f 1.mov" "$T/b/l.mov"
 [ -s "$T/m/a.wav" ] && cp "$T/m/a.wav" "$T/b/a.wav"
 before=$(cd "$T/b" && find . -exec stat -f '%N %z %m' {} + | sort | md5)
 batch() { /bin/bash "$B" --out "$O" "$@" 2>"$T/berr"; }
 res() { ls -d "$O"/mdscraper-"$1"-* | tail -1; }
 want=8; [ -s "$T/b/a.wav" ] && want=9
-o=$(batch --label one "$T/b"); has "batch finds media, not hidden, links or other files" "$o" "found        $want media files"
+o=$(batch --label one "$T/b"); has "batch finds media, not hidden, @eaDir, links or other files" "$o" "found        $want media files"
 D1=$(res one); ok "one row a file" "$(($(python3 -I -c 'import csv,sys; print(len(list(csv.reader(open(sys.argv[1],newline="")))))' "$D1/results.csv")-1))" "$want"
 r=$(python3 -I -c 'import csv,sys
 rows=list(csv.DictReader(open(sys.argv[1],newline="",encoding="utf-8"))); print(all(len(x)==32 and None not in x for x in rows), [x["path"] for x in rows if x["ext"]=="mxf"][0]==sys.argv[2], [x["file"] for x in rows if x["ext"]=="mxf"][0], all(x["ms_total"].isdigit() for x in rows))' "$D1/results.csv" "$(cd "$T/b" && pwd -P)/sub, \"x\"/=q,\"r\".MXF")
