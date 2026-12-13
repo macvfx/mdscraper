@@ -213,5 +213,41 @@ printf '#!/bin/bash\nsleep 1\n' > "$T/slow1"; chmod 755 "$T/slow1"
 sleep 4; s=$SECONDS; kill -TERM $bp 2>/dev/null; wait $bp 2>/dev/null; [ $((SECONDS-s)) -le 4 ]; ok "stops soon" $? 0
 has "stopping keeps what is done" "$(cat "$T/stopout")" "STOPPED EARLY"; n=$(($(wc -l < "$(res stop)/results.csv")-1)); [ $n -ge 1 ] && [ $n -lt $want ]; ok "some rows, not all ($n)" $? 0
 [ "$(p s1)" != "$(p s3)" ]; ok "another seed, another choice" $? 0
+
+# --- packages (build-pkgs.sh), macOS only
+BP="$HERE/build-pkgs.sh"
+if command -v pkgbuild >/dev/null 2>&1; then
+    PK="$T/pkgs"; V=$(sed -n 's/^VERSION="\(.*\)"$/\1/p' "$S")
+    printf 'codec=user_codec\n' > "$T/site.map"; chmod 664 "$T/site.map"
+    /bin/bash "$BP" --output-dir "$PK" --tools-version 9.8.7 --map "$T/site.map" --map-version 3.1 >"$T/bpout" 2>&1; ok "builds three packages" $? 0
+    for n in "mdscraper-$V" mdscraper-tools-9.8.7 mdscraper-map-3.1; do
+        [ -f "$PK/$n.pkg" ] && (cd "$PK" && shasum -a 256 -c "$n.sha256.txt" >/dev/null); ok "$n.pkg and its sha256" $? 0
+        pkgutil --expand-full "$PK/$n.pkg" "$PK/x-$n" >/dev/null 2>&1
+    done
+    ok "script package: just the script" "$(ls "$PK/x-mdscraper-$V/Payload")" "mdscraper.sh"
+    cmp -s "$S" "$PK/x-mdscraper-$V/Payload/mdscraper.sh"; ok "script package: the script unchanged" $? 0
+    has "script package: /Library/Scripts" "$(cat "$PK/x-mdscraper-$V/PackageInfo")" 'install-location="/Library/Scripts"'
+    has "script package: the script's version" "$(cat "$PK/x-mdscraper-$V/PackageInfo")" "version=\"$V\""
+    ok "tools package: tools, maps and a script copy" "$(ls "$PK/x-mdscraper-tools-9.8.7/Payload" | tr '\n' ' ')" \
+        "copytrust.map example.map exiftool-sh.map mdscraper-batch.sh mdscraper-map.sh mdscraper.sh test-mdscraper.sh "
+    has "tools package: in mdscraper-tools" "$(cat "$PK/x-mdscraper-tools-9.8.7/PackageInfo")" 'install-location="/Library/Scripts/mdscraper-tools"'
+    ok "map package: the map, as mdscraper.map" "$(ls "$PK/x-mdscraper-map-3.1/Payload")" "mdscraper.map"
+    cmp -s "$T/site.map" "$PK/x-mdscraper-map-3.1/Payload/mdscraper.map"; ok "map package: the map unchanged" $? 0
+    has "map package: its own identifier" "$(cat "$PK/x-mdscraper-map-3.1/PackageInfo")" 'identifier="com.github.macvfx.mdscraper.map"'
+    ok "scripts 755, maps 644, all root:wheel" "$(for n in "mdscraper-$V" mdscraper-tools-9.8.7 mdscraper-map-3.1; do lsbom "$PK/x-$n/Bom"; done | grep -v '/\._' \
+        | awk -F'\t' '$1!="." && !(($1 ~ /\.sh$/ && $2=="100755") || ($1 ~ /\.map$/ && $2=="100644")) || $3!="0/0"')" ""
+    printf 'codec=user_codec\ncolour=user_col\n' > "$T/bad.map"
+    /bin/bash "$BP" --output-dir "$PK/b" --only map --map "$T/bad.map" >"$T/bpout" 2>&1; r=$?
+    ok "a bad map is refused" "$r$(ls "$PK/b" 2>/dev/null | grep -c pkg)" "10"; has "...saying why" "$(cat "$T/bpout")" "unknown fact 'colour'"
+    /bin/bash "$BP" --output-dir "$PK/o" --only map --map "$T/site.map" >"$T/bpout" 2>&1
+    ok "--only map builds just the map, dated" "$?$(ls "$PK/o" | grep pkg$ | sed -E 's/[0-9]{4}\.[0-9]{4}\.[0-9]{4}/DATE/')" "0mdscraper-map-DATE.pkg"
+    /bin/bash "$BP" --output-dir "$PK/p" --only script --id-prefix com.example.mdscraper >"$T/bpout" 2>&1
+    ok "--only script and --id-prefix" "$?$(ls "$PK/p" | grep -c pkg$)" "01"; has "...with that identifier" "$(cat "$T/bpout")" "identifier com.example.mdscraper,"
+    /bin/bash "$BP" --only bogus >/dev/null 2>&1; r1=$?; /bin/bash "$BP" --only map >/dev/null 2>&1; r2=$?
+    /bin/bash "$BP" --only script --map "$T/site.map" >/dev/null 2>&1; r3=$?; /bin/bash "$BP" --map-version 1 >/dev/null 2>&1; r4=$?
+    /bin/bash "$BP" --tools-version 1.x >/dev/null 2>&1; r5=$?; /bin/bash "$BP" --map >/dev/null 2>&1; r6=$?
+    ok "bad options exit 2" "$r1$r2$r3$r4$r5$r6" "222222"
+else echo "SKIP packages: no pkgbuild"; fi
+
 echo "$pass passed, $fail failed"
 [ "$fail" = 0 ]

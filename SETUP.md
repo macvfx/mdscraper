@@ -77,6 +77,37 @@ Check it:
 /Library/Scripts/mdscraper.sh --test "/Volumes/SAN/folder/a clip.mov"
 ```
 
+### Or as packages, with Munki or another Mac management tool
+
+Where the Macs are already managed, packages do the same install on each of them and update them the same way. `build-pkgs.sh` makes
+them in `./build`:
+
+```bash
+./build-pkgs.sh --map ~/mdscraper.map
+```
+
+| Package | Installs | Version |
+|---|---|---|
+| `mdscraper-<version>.pkg` | `/Library/Scripts/mdscraper.sh`, the script P5 runs. No map | the script's `VERSION`, e.g. `0.6.1` |
+| `mdscraper-tools-<version>.pkg` | `mdscraper-map.sh`, `mdscraper-batch.sh`, the tests and the example maps in `/Library/Scripts/mdscraper-tools/`, with their own copy of the script | the script's version plus the number of commits that changed these files, e.g. `0.6.1.4` |
+| `mdscraper-map-<version>.pkg` | only with `--map FILE`: that map as `/Library/Scripts/mdscraper.map`, beside the script | when it was built, e.g. `2026.1213.1405`, or `--map-version` |
+
+- **The map has a package of its own,** so a new script never touches the map a machine has. Build it with `--map` the first time, and
+  again only when the map changes; `--only map --map FILE` builds just that one. Installing it replaces the map that is there.
+- The map is checked with `mdscraper.sh --check-map` before anything is built, and packaged mode 644 whatever its mode on your disk.
+  Whether the index has its fields can only be checked on the P5 server: run `mdscraper-map.sh INDEX --check` there, as in step 1.
+- Every file is copied without extended attributes (no quarantine or provenance flag), scripts mode 755 and maps 644, owned by
+  root:wheel. Each package is opened again and checked for exactly that, and a `.sha256.txt` written beside it. It warns when the files
+  have uncommitted changes, which the version would not show.
+- `--id-prefix` sets the identifiers: `PREFIX`, `PREFIX.tools` and `PREFIX.map`, by default `com.github.macvfx.mdscraper`. Keep it the same from
+  one version to the next: it is the receipt `pkgutil --pkg-info` reports on each Mac.
+- Unsigned packages are fine for Munki, which installs as root with no Gatekeeper check. `--sign` signs and notarizes them with
+  mac-release-kit (`MAC_RELEASE_KIT` names its folder), which needs a Developer ID Installer identity in `MAC_PKG_SIGN_IDENTITY`.
+
+The map can name your index's fields: keep the map package with your own builds rather than in a public place. Then `munkiimport`
+the packages, for every Mac where P5 runs the plan's scripts, and run `/Library/Scripts/mdscraper.sh --check-map` on one. A package does
+not change any P5 plan.
+
 ## 3. Set the plan
 
 In the plan's **User Defined Metadata Import Scripts**: the extensions, the script's path, and a time limit of 60 seconds (its own limit is 25).

@@ -53,6 +53,7 @@ Three things to know first:
 | `mdscraper.sh` | The script P5 runs |
 | `mdscraper-map.sh` | Makes a map from an index's fields, or checks one. Reads the list of fields only, never entries |
 | `mdscraper-batch.sh` | Runs it over a folder: timings and a CSV. No P5, no map needed |
+| `build-pkgs.sh` | Installer packages for Munki: the script, the tools, and your map (`--map`) in a package of its own |
 | `copytrust.map`, `exiftool-sh.map`, `example.map` | Maps to use or start from |
 | `test-mdscraper.sh` | The tests, on generated media and stand-in tools |
 

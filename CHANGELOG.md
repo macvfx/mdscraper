@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- **`build-pkgs.sh` builds installer packages** for Munki or another Mac management tool: one with the script
+  (`/Library/Scripts/mdscraper.sh`, versioned as the script), one with the map and batch tools, the tests and the example maps
+  (`/Library/Scripts/mdscraper-tools/`, versioned as the script plus the commits that changed them), and, with `--map FILE`, one with
+  that map as `/Library/Scripts/mdscraper.map`, versioned by when it was built. The map is kept out of the script's package so an update
+  never replaces a site's map, and it is checked with `--check-map` before anything is built. Scripts are packaged 755, maps 644, all
+  root:wheel, without extended attributes, and each package is opened and checked for exactly that. Unsigned by default; `--sign`
+  uses mac-release-kit. Copying by hand left room for a wrong mode or owner on one Mac among several, and a map others can write to is
+  refused at run time. 20 tests.
+
 ## 0.6.1 (beta)
 
 ### Fixes
