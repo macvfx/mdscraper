@@ -3,8 +3,6 @@
 mdscraper is a metadata script for P5 archive plans, in place of the sample `exiftool.sh`. P5 runs it on each archived file and stores
 what it prints in the index's fields.
 
-**Start with a plan that does not delete.** It has not been tried in a plan that deletes after archiving.
-
 ## What it needs
 
 | | Needed? |
