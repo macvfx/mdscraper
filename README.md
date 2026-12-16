@@ -79,7 +79,7 @@ To see what your footage has, or how long it would take on your storage:
   braces, `$`, brackets and an accent in the name.
 - About 1,400 files on a SAN and a NAS, without P5: 87 ms a file on the SAN and 118 ms on the NAS (median), the slowest 0.43 s for 111 GB.
 
-Not tested: a plan that deletes, an archive client other than the P5 server, Linux, P5 versions other than 8.0.6, a note typed in the web interface together with `source_path=description`.
+Not tested: an archive client other than the P5 server, Linux, P5 versions other than 8.0.6, a note typed in the web interface together with `source_path=description`.
 
 ## Good to know
 
