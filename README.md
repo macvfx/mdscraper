@@ -1,7 +1,7 @@
 # mdscraper
 
 Reads facts from media files (size, codec, frame rate, timecode, date, camera, reel, audio) and gives them to **Archiware P5** as archive
-index metadata. It is for the place the sample [`exiftool.sh`](exiftool/exiftool.sh) has: the metadata script of a P5 archive plan.
+index metadata. It takes the place of the example [`exiftool.sh`](exiftool/exiftool.sh) as the metadata script of a P5 archive plan.
 
 P5 can run two scripts on each file it archives:
 
