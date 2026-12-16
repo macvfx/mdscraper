@@ -12,8 +12,6 @@ P5 can run two scripts on each file it archives:
 
 Once a plan has deleted the original, this is the information you search by.
 
-> **Beta.** It has not been tried in a plan that **deletes** after archiving. Start with one that does not, and read the fields back.
-
 ## Why not the sample script?
 
 The historical [`exiftool.sh`](exiftool/exiftool.sh) script inspired mdscraper. It reads image size, compressor name and duration with
