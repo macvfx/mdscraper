@@ -269,6 +269,14 @@ if command -v pkgbuild >/dev/null 2>&1; then
     ok "--only map builds just the map, dated" "$?$(ls "$PK/o" | grep pkg$ | sed -E 's/[0-9]{4}\.[0-9]{4}\.[0-9]{4}/DATE/')" "0mdscraper-map-DATE.pkg"
     /bin/bash "$BP" --output-dir "$PK/p" --only script --id-prefix com.example.mdscraper >"$T/bpout" 2>&1
     ok "--only script and --id-prefix" "$?$(ls "$PK/p" | grep -c pkg$)" "01"; has "...with that identifier" "$(cat "$T/bpout")" "identifier com.example.mdscraper,"
+    /bin/bash "$BP" --output-dir "$PK/c" --combined --map "$T/site.map" --map-version 3.1 --id-prefix com.example.mdscraper >"$T/bpout" 2>&1
+    C="mdscraper-combined-$V.3.1"; ok "--combined builds one package" "$?$(ls "$PK/c" | tr '\n' ' ')" "0$C.pkg $C.sha256.txt "
+    pkgutil --expand-full "$PK/c/$C.pkg" "$PK/x-c" >/dev/null 2>&1; cmp -s "$S" "$PK/x-c/Payload/mdscraper.sh" && cmp -s "$T/site.map" "$PK/x-c/Payload/mdscraper.map"; ok "...the script and the map, unchanged" $? 0
+    ok "...755 and 644, root:wheel, nothing else" "$(lsbom "$PK/x-c/Bom" | grep -v '/\._' | cut -f1-3 | tr '\t\n' '  ')" ". 40755 0/0 ./mdscraper.map 100644 0/0 ./mdscraper.sh 100755 0/0 "
+    has "...in /Library/Scripts" "$(cat "$PK/x-c/PackageInfo")" 'install-location="/Library/Scripts"'; has "...its own identifier" "$(cat "$PK/x-c/PackageInfo")" 'identifier="com.example.mdscraper.combined"'; has "...script and map version" "$(cat "$PK/x-c/PackageInfo")" "version=\"$V.3.1\""
+    /bin/bash "$BP" --output-dir "$PK/cb" --combined --map "$T/bad.map" >"$T/bpout" 2>&1; ok "--combined refuses a bad map" "$?$(ls "$PK/cb" 2>/dev/null | grep -c pkg)" "10"
+    /bin/bash "$BP" --combined >/dev/null 2>&1; r1=$?; /bin/bash "$BP" --combined --only map --map "$T/site.map" >/dev/null 2>&1; r2=$?; /bin/bash "$BP" --only combined --map "$T/site.map" >/dev/null 2>&1; r3=$?
+    ok "--combined needs a map, and no --only" "$r1$r2$r3" "222"
     /bin/bash "$BP" --only bogus >/dev/null 2>&1; r1=$?; /bin/bash "$BP" --only map >/dev/null 2>&1; r2=$?
     /bin/bash "$BP" --only script --map "$T/site.map" >/dev/null 2>&1; r3=$?; /bin/bash "$BP" --map-version 1 >/dev/null 2>&1; r4=$?
     /bin/bash "$BP" --tools-version 1.x >/dev/null 2>&1; r5=$?; /bin/bash "$BP" --map >/dev/null 2>&1; r6=$?

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- **`build-pkgs.sh --combined --map FILE` builds one package holding the script and the map.** Separate packages have an order to get wrong
+  (0.6.2's map needs its script), and a site with one map gains nothing from keeping them apart. The default is still separate packages,
+  which never touch a Mac's map; installing the combined one always replaces it. It has its own identifier, `PREFIX.combined`, and a
+  version made of the script's and the map's. `mdscraper.sh` is unchanged. 8 tests.
+
 ## 0.6.2 (beta)
 
 ### Fixes

@@ -71,7 +71,7 @@ Three things to know first:
 | `mdscraper.sh` | The script P5 runs |
 | `mdscraper-map.sh` | Creates or validates a field map; reads field definitions, not archive entries |
 | `mdscraper-batch.sh` | Processes a folder and exports timings and metadata to CSV; no P5 or map required |
-| `build-pkgs.sh` | Builds separate installer packages for the script, tools and an optional map (`--map`), suitable for Munki |
+| `build-pkgs.sh` | Builds separate installer packages for the script, tools and an optional map (`--map`), or one package of the script and map (`--combined`), suitable for Munki |
 | `copytrust.map`, `exiftool-sh.map`, `example.map` | Ready-to-use maps and a template |
 | `test-mdscraper.sh` | Tests using generated media and simulated tools |
 
