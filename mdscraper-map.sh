@@ -100,13 +100,14 @@ words_for() {
     case "$1" in
         kind) echo "ctkind mediakind kind";; frame_size) echo "ctframe framesize imagesize picturesize dimensions resolution";;
         width) echo "width imagewidth framewidth";; height) echo "height imageheight frameheight";;
-        codec) echo "ctcodec codec videocodec codecs";; fps) echo "ctfps fps framerate videoframerate";;
+        codec) echo "codec videocodec codecs";; fps) echo "ctfps fps framerate videoframerate";;
         duration_s) echo "durations durationseconds durationsec";; duration_text) echo "duration length";;
         start_tc) echo "cttc starttc starttimecode timecode";;
         capture_date) echo "ctdate capturedate shootdate shotdate datetimeoriginal recorddate";;
         make) echo "make cameramake";; model) echo "model cameramodel";; camera) echo "ctcamera camera cameraname";;
         reel) echo "ctreel reel reelname";; audio_codec) echo "audiocodec audioformat";;
         sample_rate) echo "samplerate audiosamplerate";; channels) echo "channels audiochannels";;
+        main_codec) echo "ctcodec maincodec mediacodec";; duration_hms) echo "ctdur durationhms";; audio_summary) echo "ctaudio audiosummary";;
     esac
 }
 plain() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9'; }
@@ -125,7 +126,9 @@ suggest() {  # in SUGGEST: a field not used yet, its name matched first, then it
         done
     done; done
 }
-FACTS=$(/bin/bash "$MD" --facts)
+# CopyTrust's facts first: its fields are labelled Codec and Duration, which the plain facts would take by label.
+FIRST="main_codec duration_hms audio_summary"
+FACTS="$FIRST $(/bin/bash "$MD" --facts | grep -vxE "${FIRST// /|}")"
 HEAD="# Map for index $INDEX, made by mdscraper-map.sh on $(date +%F). fact=field, as P5 stores the field."
 if [ "$MODE" = suggest ]; then
     echo "$HEAD"; USED=""

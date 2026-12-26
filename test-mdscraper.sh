@@ -33,6 +33,27 @@ if [ -n "$FF" ] && [ -n "$PR" ]; then
         case $mm in iPhone*|Macro*) has "$mm is a camera" "$o" "user_cam {Apple $mm}";; *) hasnt "$mm is not a camera" "$o" user_cam; has "$mm: the rest is kept" "$o" 'user_fs {640x360}';; esac
     done
     o=$(run /bin/bash "$S" --map "$T/all.map" "$T/m/raw.m2v"); has "m2v codec" "$o" 'user_codec {MPEG-2}'; has "m2v rate, not 25" "$o" 'user_fps {29.97}'; hasnt "m2v has no duration" "$o" user_dur
+    # Sound files with copytrust.map: the values P5Kit writes. The codec name is ffprobe's own.
+    snd() { local o="$1"; shift; "$FF" -v error -y -f lavfi -i sine=d=2.5:r=48000 "$@" "$o"; }
+    ct() { run /bin/bash "$S" --map copytrust "$T/m/$1"; }
+    snd c16.wav -ac 2 -c:a pcm_s16le; ok "WAV" "$(ct c16.wav)" 'CT_KIND {audio} CT_CODEC {pcm_s16le} CT_DUR {00:00:02.500} CT_AUDIO {2 ch, 48 kHz, 16-bit}'
+    snd c24.aiff -ac 1 -ar 44100 -c:a pcm_s24be; ok "AIFF" "$(ct c24.aiff)" 'CT_KIND {audio} CT_CODEC {pcm_s24be} CT_DUR {00:00:02.500} CT_AUDIO {1 ch, 44.1 kHz, 24-bit}'
+    snd c.m4a -ac 2 -c:a aac; ok "M4A has no bit depth" "$(ct c.m4a)" 'CT_KIND {audio} CT_CODEC {aac} CT_DUR {00:00:02.500} CT_AUDIO {2 ch, 48 kHz}'
+    snd c.mp3 -ac 2 -c:a libmp3lame 2>/dev/null
+    if [ -s c.mp3 ]; then o=$(ct c.mp3); has "MP3 codec" "$o" 'CT_CODEC {mp3} CT_DUR {00:00:02.'; has "MP3 has no bit depth" "$o" 'CT_AUDIO {2 ch, 48 kHz}'; else echo "SKIP MP3: ffmpeg has no encoder"; fi
+    o=$(ct "pro res.mov"); has "video with sound keeps the video codec" "$o" 'CT_CODEC {ProRes 422 HQ}'; has "...with duration" "$o" 'CT_DUR {00:00:01.'; has "...and audio" "$o" 'CT_AUDIO {1 ch, 44.1 kHz, 16-bit}'
+    o=$(ct tags.mov); has "silent video has a duration" "$o" 'CT_DUR {00:00:01.'; hasnt "...and no CT_AUDIO" "$o" CT_AUDIO; hasnt "raw stream has no CT_DUR" "$(ct raw.m2v)" CT_DUR
+    o=$(run /bin/bash "$S" --map "$T/all.map" "$T/m/c16.wav"); has "other maps keep their audio codec" "$o" 'user_ac {LPCM}'; hasnt "...and codec stays video only" "$o" user_codec
+    printf 'duration_hms=user_d\naudio_summary=user_a\nmain_codec=user_c\n' > "$T/hms.map"; chmod 644 "$T/hms.map"
+    while IFS='|' read -r d ch sr bits want; do   # a stand-in ffprobe, for values that are slow to make as files
+        printf '#!/bin/bash\ncat <<X\nstreams.stream.0.codec_type="audio"\nstreams.stream.0.codec_name="unknown"\nstreams.stream.0.channels=%s\nstreams.stream.0.sample_rate="%s"\nstreams.stream.0.bits_per_sample=%s\nformat.duration="%s"\nX\n' "$ch" "$sr" "$bits" "$d" > "$T/fakeprobe"; chmod 755 "$T/fakeprobe"
+        ok "duration $d, $ch ch, $sr Hz, $bits bits" "$(run MDSCRAPER_FFPROBE="$T/fakeprobe" /bin/bash "$S" --map "$T/hms.map" "$T/m/c16.wav")" "$want"
+    done <<'E'
+5025.0634|6|96000|24|user_d {01:23:45.063} user_a {6 ch, 96 kHz, 24-bit}
+59.9996|0|22050|0|user_d {00:01:00.000} user_a {22.1 kHz}
+360000|1|0|16|user_d {100:00:00.000} user_a {1 ch, 16-bit}
+N/A|0|0|0|
+E
     "$FF" -v error -y -f lavfi -i testsrc=s=640x480:d=1 -frames:v 1 s.jpg
     "$FF" -v error -y -f lavfi -i sine=d=1 -i s.jpg -map 0 -map 1 -c:a aac -c:v mjpeg -disposition:v attached_pic art.m4a 2>/dev/null
     cp "pro res.mov" "é 日本 100%d.MOV"
@@ -149,12 +170,17 @@ echo "$*" >> "${0%/*}/calls"; F="${0%/*}/fields"
 case "$4" in keys) awk '{print $1}' "$F" | tr '\n' ' ';; keyget) awk -v k="$5" '$1==k{l=$0; sub(/^[^ ]+ +/,"",l); print "type " (k=="num"?"N":"C") " nocase 1 aname {" l "} comment {}"}' "$F";; *) exit 1;; esac
 E
 chmod 755 "$T/mh/nsd"; mapper() { P5_NSDCHAT="$T/mh/nsd" /bin/bash "$MP" Idx "$@" 2>&1; }
-o=$(mapper --suggest); has "suggests by name" "$o" "frame_size=user_imagesize"; has "CopyTrust's field before another" "$o" "codec=CT_CODEC"; has "by label" "$o" "fps=user_a"; has "duration is text" "$o" "duration_text=user_duration"
+o=$(mapper --suggest); has "suggests by name" "$o" "frame_size=user_imagesize"; has "CopyTrust's field before another" "$o" "main_codec=CT_CODEC"; has "by label" "$o" "fps=user_a"; has "duration is text" "$o" "duration_text=user_duration"
+# CopyTrust's fields as CopyTrust labels them: a plain fact must not take one by its label.
+cp "$T/mh/fields" "$T/mh/fields.all"; printf 'CT_CODEC Codec\nCT_DUR Duration\nCT_AUDIO Audio\nCT_KIND Media Kind\n' > "$T/mh/fields"; o=$(mapper --suggest)
+for l in main_codec=CT_CODEC duration_hms=CT_DUR audio_summary=CT_AUDIO "# codec=" "# duration_text="; do ok "CopyTrust index suggests $l" "$(grep -cxF "$l" <<< "$o")" 1; done
+o=$(mapper --check "$HERE/copytrust.map"); has "a missing optional field is named" "$o" "start_tc -> CT_TC: NOT in index"; has "...the others pass" "$o" "duration_hms -> CT_DUR (Duration)"
+mv "$T/mh/fields.all" "$T/mh/fields"; o=$(mapper --suggest)
 hasnt "a resolution unit is not a size" "$o" resolutionunit; hasnt "a camera angle is not a camera" "$o" studioangle; hasnt "no number field for a guess" "$o" "=num"; has "the path is off" "$o" "# source_path=description"
-o=$(yes '' | head -20 | P5_NSDCHAT="$T/mh/nsd" /bin/bash "$MP" Idx --out "$T/mh/b.map" 2>&1); has "Return all the way writes a checked map" "$o" "OK: every field is in index Idx"; ok "readable, not writable by others" "$(stat -f %Lp "$T/mh/b.map")" 644; has "no path by default" "x$(grep -c source_path "$T/mh/b.map")" x0
+o=$(yes '' | head -30 | P5_NSDCHAT="$T/mh/nsd" /bin/bash "$MP" Idx --out "$T/mh/b.map" 2>&1); has "Return all the way writes a checked map" "$o" "OK: every field is in index Idx"; ok "readable, not writable by others" "$(stat -f %Lp "$T/mh/b.map")" 644; has "no path by default" "x$(grep -c source_path "$T/mh/b.map")" x0
 run /bin/bash "$S" --check-map "$T/mh/b.map" >/dev/null; ok "mdscraper accepts it" $? 0
 o=$(mapper --out "$T/mh/b.map"); has "never overwrites" "$o" "give a new file"
-o=$(printf -- '99\nzz\ndescription\nCT_STATE\n5\n-\n\n\n5\n-\n\n\n\n\n\n\n\n\n\n\n\n\ny\n' | P5_NSDCHAT="$T/mh/nsd" /bin/bash "$MP" Idx --out "$T/mh/c.map" 2>&1); has "a wrong number is asked again" "$o" "No such number"; has "a wrong name too" "$o" "No such field"; has "description is not for a fact" "$o" "description is never written"; has "CT_STATE neither" "$o" "CT_STATE is never written"; has "a number picks" "$(cat "$T/mh/c.map")" "kind=user_codec"; has "a field is used once" "$o" "user_codec is already used"; has "the path on request" "$(cat "$T/mh/c.map")" "source_path=description"
+o=$(printf -- '-\n-\n-\n99\nzz\ndescription\nCT_STATE\n5\n-\n\n\n5\n-\n\n\n\n\n\n\n\n\n\n\n\n\ny\n' | P5_NSDCHAT="$T/mh/nsd" /bin/bash "$MP" Idx --out "$T/mh/c.map" 2>&1); has "a wrong number is asked again" "$o" "No such number"; has "a wrong name too" "$o" "No such field"; has "description is not for a fact" "$o" "description is never written"; has "CT_STATE neither" "$o" "CT_STATE is never written"; has "a number picks" "$(cat "$T/mh/c.map")" "kind=user_codec"; has "a field is used once" "$o" "user_codec is already used"; has "the path on request" "$(cat "$T/mh/c.map")" "source_path=description"
 printf 'q\n' | P5_NSDCHAT="$T/mh/nsd" /bin/bash "$MP" Idx --out "$T/mh/d.map" >/dev/null 2>&1; [ ! -e "$T/mh/d.map" ]; ok "q writes nothing" $? 0
 P5_NSDCHAT="$T/mh/nsd" /bin/bash "$MP" Idx --out "$T/mh/e.map" </dev/null >/dev/null 2>&1; [ ! -e "$T/mh/e.map" ]; ok "no answers writes nothing" $? 0
 printf 'codec=user_codec\nfps=user_nope\nkind=imagesize\nreel=num\n' > "$T/mh/bad.map"; chmod 644 "$T/mh/bad.map"; o=$(mapper --check "$T/mh/bad.map"); ok "a wrong map fails" $? 1; has "names the missing field" "$o" "fps -> user_nope: NOT in index"; has "offers the user_ name" "$o" "did you mean that?"; has "text in a number field" "$o" "reel -> num: a number field"
@@ -177,7 +203,7 @@ want=8; [ -s "$T/b/a.wav" ] && want=9
 o=$(batch --label one "$T/b"); has "batch finds media, not hidden, @eaDir, links or other files" "$o" "found        $want media files"
 D1=$(res one); ok "one row a file" "$(($(python3 -I -c 'import csv,sys; print(len(list(csv.reader(open(sys.argv[1],newline="")))))' "$D1/results.csv")-1))" "$want"
 r=$(python3 -I -c 'import csv,sys
-rows=list(csv.DictReader(open(sys.argv[1],newline="",encoding="utf-8"))); print(all(len(x)==32 and None not in x for x in rows), [x["path"] for x in rows if x["ext"]=="mxf"][0]==sys.argv[2], [x["file"] for x in rows if x["ext"]=="mxf"][0], all(x["ms_total"].isdigit() for x in rows))' "$D1/results.csv" "$(cd "$T/b" && pwd -P)/sub, \"x\"/=q,\"r\".MXF")
+rows=list(csv.DictReader(open(sys.argv[1],newline="",encoding="utf-8"))); print(all(len(x)==35 and None not in x for x in rows), [x["path"] for x in rows if x["ext"]=="mxf"][0]==sys.argv[2], [x["file"] for x in rows if x["ext"]=="mxf"][0], all(x["ms_total"].isdigit() for x in rows))' "$D1/results.csv" "$(cd "$T/b" && pwd -P)/sub, \"x\"/=q,\"r\".MXF")
 ok "CSV with commas and quotes" "$r" 'True True =q,"r".MXF True'
 touch -t 202401020304.05 "$T/b/f 2.mov"; before=$(cd "$T/b" && find . -exec stat -f '%N %z %m' {} + | sort | md5); batch --label mt "$T/b" >/dev/null
 r=$(python3 -I -c 'import csv,sys,os
