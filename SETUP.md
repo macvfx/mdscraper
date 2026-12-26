@@ -114,6 +114,10 @@ not change any P5 plan.
 
 In the plan's **User Defined Metadata Import Scripts**: the extensions, the script's path, and a time limit of 60 seconds (its own limit is 25).
 
+**List the sound file extensions too** (`wav`, `aif`, `aiff`, `mp3`, `m4a` and any others you archive), not only the video ones. P5 runs the script
+only for the extensions in the plan; other files are archived with no metadata and no line in the log. `mdscraper.sh --extensions` lists all
+the types it reads.
+
 On a Synology share, exclude `@eaDir` folders in the plan. They hold the NAS's thumbnails under the media's names and extensions; the
 script skips them, but P5 would still archive them.
 
