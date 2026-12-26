@@ -6,6 +6,7 @@
 #   ./build-pkgs.sh --map ~/mdscraper.map    the same, plus a package of that map (first deployment)
 #   ./build-pkgs.sh --only map --map FILE    just the map's package
 #   ./build-pkgs.sh --only script            just the script's package
+#   ./build-pkgs.sh --combined --map FILE    one package holding both the script and that map
 #   ./build-pkgs.sh --id-prefix com.example.mdscraper     your own package identifiers
 #
 # Packages:
@@ -27,6 +28,13 @@
 #                                  the map that is there. The map is checked with
 #                                  mdscraper.sh --check-map first; whether the index has its fields
 #                                  is checked on the P5 server with mdscraper-map.sh INDEX --check.
+#   mdscraper-combined-<version>.pkg  only with --combined --map FILE, and then the only one built:
+#                                  the script and the map together, so there is no install order to
+#                                  get wrong. For Macs that all use the same map: every update of it
+#                                  REPLACES THE MAP on the Mac. Its version is the script's version
+#                                  followed by the map's (0.6.2.2026.1225.2253), so a change to either
+#                                  is an update. Give a Mac this package or the separate script and map
+#                                  packages, not both.
 #
 # Each file is copied without extended attributes or resource forks (no quarantine or provenance
 # flag), made mode 755 (scripts) or 644 (maps: mdscraper refuses a map others can write), and
@@ -40,10 +48,11 @@
 #
 # Options:
 #   --map FILE               also build the map's package from FILE
+#   --combined               one package of the script and the map (needs --map; not with --only)
 #   --map-version X          version of the map package (numbers and dots)
 #   --only script|tools|map  build one package (map needs --map)
 #   --output-dir DIR         default ./build beside this file
-#   --id-prefix PREFIX       identifiers PREFIX, PREFIX.tools and PREFIX.map (default
+#   --id-prefix PREFIX       identifiers PREFIX, PREFIX.tools, PREFIX.map and PREFIX.combined (default
 #                            com.github.macvfx.mdscraper). Keep it the same from one version to the
 #                            next: it is the receipt name (pkgutil --pkg-info PREFIX) a machine is
 #                            checked against.
@@ -61,7 +70,7 @@ TOOLS="mdscraper-batch.sh mdscraper-map.sh test-mdscraper.sh"
 MAPS="copytrust.map example.map exiftool-sh.map"
 
 ONLY=""; OUT_DIR="$HERE/build"; ID_PREFIX="com.github.macvfx.mdscraper"; TOOLS_VERSION=""
-MAP_FILE=""; MAP_VERSION=""; SIGN=""; SKIP_NOTARIZE=""
+MAP_FILE=""; MAP_VERSION=""; COMBINED=""; SIGN=""; SKIP_NOTARIZE=""
 
 die()   { printf 'build-pkgs: %s\n' "$1" >&2; exit "${2:-1}"; }
 usage() { sed -n '2,/^# Exit status/s/^# \{0,1\}//p' "$0"; }
@@ -74,6 +83,7 @@ while [ $# -gt 0 ]; do
         --id-prefix)     need "$@"; ID_PREFIX="$2"; shift 2 ;;
         --tools-version) need "$@"; TOOLS_VERSION="$2"; shift 2 ;;
         --map)           need "$@"; MAP_FILE="$2"; shift 2 ;;
+        --combined)      COMBINED=1; shift ;;
         --map-version)   need "$@"; MAP_VERSION="$2"; shift 2 ;;
         --sign)          SIGN=1; shift ;;
         --skip-notarize) SKIP_NOTARIZE=1; shift ;;
@@ -83,9 +93,14 @@ while [ $# -gt 0 ]; do
 done
 
 case "$ONLY" in ""|script|tools|map) ;; *) die "--only takes script, tools or map, not '$ONLY'" 2 ;; esac
+if [ -n "$COMBINED" ]; then
+    [ -n "$MAP_FILE" ] || die "--combined needs --map FILE" 2
+    [ -z "$ONLY" ] || die "--combined builds one package of its own; leave out --only" 2
+    ONLY=combined
+fi
 [ "$ONLY" != map ] || [ -n "$MAP_FILE" ] || die "--only map needs --map FILE" 2
 [ -z "$MAP_VERSION" ] || [ -n "$MAP_FILE" ] || die "--map-version only applies with --map" 2
-[ -z "$MAP_FILE" ] || [ -z "$ONLY" ] || [ "$ONLY" = map ] || die "--map with --only $ONLY would not build the map; leave out --only, or use --only map" 2
+[ -z "$MAP_FILE" ] || [ -z "$ONLY" ] || [ "$ONLY" = map ] || [ -n "$COMBINED" ] || die "--map with --only $ONLY would not build the map; leave out --only, or use --only map" 2
 case "$ID_PREFIX" in *[!A-Za-z0-9.-]*|.*|*.) die "--id-prefix must be a reverse-DNS name like com.example.mdscraper" 2 ;; esac
 for v in "$TOOLS_VERSION" "$MAP_VERSION"; do
     case "$v" in *[!0-9.]*|.*|*.) die "a version must be numbers and dots, like 1.2.3, not '$v'" 2 ;; esac
@@ -126,7 +141,7 @@ warn_dirty() {   # a package version only tells the truth about committed files
     [ -z "$dirty" ] || printf 'build-pkgs: WARNING uncommitted changes, so this version does not identify them:\n%s\n' "$dirty" >&2
 }
 
-if [ -z "$TOOLS_VERSION" ] && [ "$ONLY" != script ] && [ "$ONLY" != map ]; then
+if [ -z "$TOOLS_VERSION" ] && [ "$ONLY" != script ] && [ "$ONLY" != map ] && [ -z "$COMBINED" ]; then
     in_git || die "not a git checkout, so the tools version cannot be worked out; pass --tools-version" 2
     # shellcheck disable=SC2086
     n=$(cd "$HERE" && git rev-list --count HEAD -- mdscraper.sh $TOOLS $MAPS 2>/dev/null)
@@ -214,7 +229,11 @@ if [ -z "$ONLY" ] || [ "$ONLY" = tools ]; then
     warn_dirty mdscraper.sh $TOOLS $MAPS
     build mdscraper-tools "$ID_PREFIX.tools" "$TOOLS_VERSION" /Library/Scripts/mdscraper-tools "${entries[@]}"
 fi
-if [ -n "$MAP_FILE" ]; then
+if [ -n "$COMBINED" ]; then
+    warn_dirty mdscraper.sh
+    build mdscraper-combined "$ID_PREFIX.combined" "$VERSION.$MAP_VERSION" /Library/Scripts \
+        755:mdscraper.sh:mdscraper.sh "644:$MAP_FILE:mdscraper.map"
+elif [ -n "$MAP_FILE" ]; then
     build mdscraper-map "$ID_PREFIX.map" "$MAP_VERSION" /Library/Scripts "644:$MAP_FILE:mdscraper.map"
 fi
 

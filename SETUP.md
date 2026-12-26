@@ -101,7 +101,7 @@ them in `./build`:
 - Every file is copied without extended attributes (no quarantine or provenance flag), scripts mode 755 and maps 644, owned by
   root:wheel. Each package is opened again and checked for exactly that, and a `.sha256.txt` written beside it. It warns when the files
   have uncommitted changes, which the version would not show.
-- `--id-prefix` sets the identifiers: `PREFIX`, `PREFIX.tools` and `PREFIX.map`, by default `com.github.macvfx.mdscraper`. Keep it the same from
+- `--id-prefix` sets the identifiers: `PREFIX`, `PREFIX.tools`, `PREFIX.map` and `PREFIX.combined`, by default `com.github.macvfx.mdscraper`. Keep it the same from
   one version to the next: it is the receipt `pkgutil --pkg-info` reports on each Mac.
 - Unsigned packages are fine for Munki, which installs as root with no Gatekeeper check. `--sign` signs and notarizes them with
   mac-release-kit (`MAC_RELEASE_KIT` names its folder), which needs a Developer ID Installer identity in `MAC_PKG_SIGN_IDENTITY`.
@@ -109,6 +109,18 @@ them in `./build`:
 The map can name your index's fields: keep the map package with your own builds rather than in a public place. Then `munkiimport`
 the packages, for every Mac where P5 runs the plan's scripts, and run `/Library/Scripts/mdscraper.sh --check-map` on one. A package does
 not change any P5 plan.
+
+#### One package for the script and the map
+
+When all your Macs use the same map, `--combined` puts both in one installer, so the script and the map always arrive together:
+
+```bash
+./build-pkgs.sh --combined --map ~/mdscraper.map
+```
+
+It builds only `mdscraper-combined-<version>.pkg`, whose version is the script's followed by the map's (`0.6.2.2026.1225.2253`), so a change
+to either is an update. **Installing it always replaces the map on that Mac.** Give a Mac this package or the separate script and map packages,
+not both: each keeps its own receipt, and an older one could be reinstalled over a newer one. Keep it private, like the map package.
 
 ## 3. Set the plan
 
