@@ -34,5 +34,5 @@ did. The batch tool's CSV has three more columns, at the end.
 
 ## Tested
 
-On P5 8.0.6, a WAV and video with and without sound were archived and their fields read back as sent. AIFF, MP3 and M4A have been tested
-with the script, not in a P5 archive. Still a beta: not tried in a plan that deletes after archiving. Provided as is.
+On P5 8.0.6, WAV, AIFF, MP3 and M4A (AAC and Apple Lossless) files, and video with and without sound, were archived and their fields read
+back as sent. P5 ran the script on a sound file only once the plan listed its extension. Still a beta: not tried in a plan that deletes after archiving. Provided as is.

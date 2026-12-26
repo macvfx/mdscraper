@@ -94,8 +94,9 @@ To inspect metadata across a folder and measure processing times on your storage
 - Automated tests using generated media and simulated tools.
 - P5 8.0.6 on macOS: metadata was read back correctly after archiving through P5's web interface and through app-submitted jobs.
   `source_path` matched byte for byte, including braces, `$`, brackets and accented characters.
-- P5 8.0.6 with 0.6.2 and `copytrust.map`: codec, duration and audio were read back as sent for a WAV and for video with and without
-  sound. A field the index does not have was dropped and the rest kept. Other sound formats are covered by the automated tests only.
+- P5 8.0.6 with 0.6.2 and `copytrust.map`: codec, duration and audio were read back as sent for WAV, AIFF, MP3 and M4A (AAC and Apple Lossless),
+  and for video with and without sound. A field the index does not have was dropped and the rest kept. Other sound formats have not been
+  archived in P5. The script ran on a sound file only once the plan listed its extension.
 - About 1,400 files on SAN and NAS storage, without P5: median processing times were 87 ms per file on the SAN and 118 ms on the NAS.
   The slowest file took 0.43 seconds and was 111 GB.
 
