@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.6.2 (beta, not released)
+
+### Fixes
+
+- **Sound files got only `CT_KIND` with `copytrust.map`.** The script read their codec, duration, sample rate and channels, but the map had
+  no line for `CT_DUR` or `CT_AUDIO`, and its `codec` fact is the video codec, which a sound file does not have. The map now fills
+  `CT_CODEC`, `CT_DUR` and `CT_AUDIO`; video gets `CT_DUR`, and `CT_AUDIO` when it has sound. `CT_CODEC` stays the video codec for video.
+  Entries already archived are not changed. **Install the new script before the new map, on every Mac:** script 0.6.1 does not know
+  `main_codec` and would leave `CT_CODEC` empty for video too. The new script with an old map works as before. 17 tests.
+- **`mdscraper-map.sh` could suggest `codec=CT_CODEC` and `duration_text=CT_DUR`.** It also matches a field's label, and CopyTrust labels
+  these Codec and Duration, so a map made that way would have left sound files without a codec and written durations in another form. The
+  new facts are now offered those fields first. 7 tests.
+
+### Features
+
+- Three facts, for any map: `main_codec` (the video codec, or a sound file's own as ffprobe names it, `pcm_s16le`), `duration_hms`
+  (`00:01:23.457`) and `audio_summary` (`2 ch, 48 kHz, 24-bit`, with what is known: AAC and MP3 have no bit depth). They are written as
+  P5Kit's apps write them; CopyTrust differs only in a sound file's codec (`LPCM`, `AAC`). The other facts are unchanged, so other maps send what they did. The batch's CSV has three more columns, at the end.
+
 ## 0.6.1 (beta)
 
 ### Fixes

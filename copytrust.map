@@ -3,11 +3,15 @@
 # archived another way.
 frame_size=CT_FRAME
 kind=CT_KIND
-codec=CT_CODEC
+# The video codec, or a sound file's own (pcm_s16le).
+main_codec=CT_CODEC
 fps=CT_FPS
 start_tc=CT_TC
 reel=CT_REEL
 camera=CT_CAMERA
 capture_date=CT_DATE
+# Optional fields: remove these two lines if the index does not have them. P5 ignores them there.
+duration_hms=CT_DUR
+audio_summary=CT_AUDIO
 # CT_DATE is the UTC day, as CopyTrust writes it. Remove the # for the local day instead.
 # set.dates=local

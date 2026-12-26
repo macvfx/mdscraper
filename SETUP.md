@@ -48,6 +48,10 @@ drops a field it does not have without a word**:
 bash ~/mdscraper/mdscraper-map.sh Default-Archive --check ~/mdscraper/copytrust.map
 ```
 
+`CT_DUR` (duration) and `CT_AUDIO` (channels, sample rate, bit depth) are optional: an index set up by an older CopyTrust may not have them,
+and `--check` then names them. The other fields are still filled. Add the two fields to the index, or remove their lines from the map.
+This map needs mdscraper 0.6.2: install the script before the map.
+
 **The path in `description`:** add the line `source_path=description`, for plans driven by P5 Archive Manager API with its
 **Tag archived files with their source path** setting off. P5 skips the script for a file that arrives with metadata of its own, which that setting
 sends. It should replace a note typed for a job in P5's web interface.
@@ -86,8 +90,8 @@ them in `./build`:
 
 | Package | Installs | Version |
 |---|---|---|
-| `mdscraper-<version>.pkg` | `/Library/Scripts/mdscraper.sh`, the script P5 runs. No map | the script's `VERSION`, e.g. `0.6.1` |
-| `mdscraper-tools-<version>.pkg` | `mdscraper-map.sh`, `mdscraper-batch.sh`, the tests and the example maps in `/Library/Scripts/mdscraper-tools/`, with their own copy of the script | the script's version plus the number of commits that changed these files, e.g. `0.6.1.4` |
+| `mdscraper-<version>.pkg` | `/Library/Scripts/mdscraper.sh`, the script P5 runs. No map | the script's `VERSION`, e.g. `0.6.2` |
+| `mdscraper-tools-<version>.pkg` | `mdscraper-map.sh`, `mdscraper-batch.sh`, the tests and the example maps in `/Library/Scripts/mdscraper-tools/`, with their own copy of the script | the script's version plus the number of commits that changed these files, e.g. `0.6.2.4` |
 | `mdscraper-map-<version>.pkg` | only with `--map FILE`: that map as `/Library/Scripts/mdscraper.map`, beside the script | when it was built, e.g. `2026.1213.1405`, or `--map-version` |
 
 - **The map has a package of its own,** so a new script never touches the map a machine has. Build it with `--map` the first time, and
@@ -109,6 +113,10 @@ not change any P5 plan.
 ## 3. Set the plan
 
 In the plan's **User Defined Metadata Import Scripts**: the extensions, the script's path, and a time limit of 60 seconds (its own limit is 25).
+
+**List the sound file extensions too** (`wav`, `aif`, `aiff`, `mp3`, `m4a` and any others you archive), not only the video ones. P5 runs the script
+only for the extensions in the plan; other files are archived with no metadata and no line in the log. `mdscraper.sh --extensions` lists all
+the types it reads.
 
 On a Synology share, exclude `@eaDir` folders in the plan. They hold the NAS's thumbnails under the media's names and extensions; the
 script skips them, but P5 would still archive them.

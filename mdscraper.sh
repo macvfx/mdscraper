@@ -29,7 +29,7 @@
 # Why it always exits 0: P5 throws away a file's values when the script exits non-zero.
 # Why ffprobe first: for video, ExifTool gives an MXF's coded height (1088) and, for many files,
 # the encoder's name as the codec. ExifTool is used for stills, and to fill what ffprobe lacks.
-VERSION="0.6.1"
+VERSION="0.6.2"
 
 # Speed: P5 runs this on one file after another, so what it costs to start matters more than the
 # reading. Each small program started costs a few milliseconds: shell built-ins are used instead,
@@ -39,7 +39,7 @@ SELF_DIR=${SELF%/*}; [ "$SELF_DIR" = "$SELF" ] && SELF_DIR="."
 case "$SELF_DIR" in /*) ;; *) SELF_DIR="$PWD/$SELF_DIR";; esac
 SELF_NAME=${SELF##*/}; SELF_NAME=${SELF_NAME%.sh}
 
-FACTS="kind frame_size width height codec fps duration_s duration_text start_tc capture_date make model camera reel audio_codec sample_rate channels"
+FACTS="kind frame_size width height codec fps duration_s duration_text start_tc capture_date make model camera reel audio_codec sample_rate channels main_codec duration_hms audio_summary"
 # Not read from the media, so not among the facts the batch times: the full path P5 gave, as it is. Off unless
 # a map names it, and the only thing that may go to description: there it replaces a note typed for the job.
 PATH_FACT="source_path"
@@ -223,6 +223,14 @@ AWK_FFPROBE="$AWK_COMMON"'
     function dtext(v,   t,d,h,m) { if (v+0<=0) return ""; t=v+0; if (t<30) return sprintf("%.2f s",t)
         t=int(t+0.5); d=int(t/86400); h=int(t%86400/3600); m=int(t%3600/60); t=t%60
         return (d ? d " days " : "") sprintf("%d:%02d:%02d",h,m,t) }
+    # HH:MM:SS.mmm, as CopyTrust and P5Kit write CT_DUR.
+    function dhms(v,   ms,s) { if (v+0<=0) return ""; ms=int(v*1000+0.5); s=int(ms/1000)
+        return sprintf("%02d:%02d:%02d.%03d",int(s/3600),int(s%3600/60),s%60,ms%1000) }
+    # "2 ch, 48 kHz, 24-bit", as they write CT_AUDIO: what is known. AAC and MP3 have no bit depth (ffprobe says 0).
+    function asum(ch,sr,bits,   o) { o=(ch!="" ? ch " ch" : "")
+        if (sr!="") { sr=sprintf("%.1f",sr/1000); sub(/\.0$/,"",sr); o=o (o!="" ? ", " : "") sr " kHz" }
+        if (bits!="") o=o (o!="" ? ", " : "") bits "-bit"
+        return o }
     function vcodec(c,p) { if (c==""||c=="unknown") return ""
         if (c=="h264") return "H.264"; if (c=="hevc") return "H.265"; if (c=="mpeg4") return "MPEG-4"; if (c=="mpeg2video") return "MPEG-2"
         if (c=="prores") { if (p=="Proxy") return "ProRes 422 Proxy"; if (p=="LT") return "ProRes 422 LT"; if (p=="Standard") return "ProRes 422"
@@ -248,16 +256,20 @@ AWK_FFPROBE="$AWK_COMMON"'
         if (vs!="") { b="streams.stream." vs "."; put("kind","video")
             w=pint(f[b "width"]); h=pint(f[b "height"])
             if (w!="" && h!="") { put("width",w); put("height",h); put("frame_size",w "x" h) }
-            put("codec",vcodec(f[b "codec_name"],f[b "profile"]))
+            v=vcodec(f[b "codec_name"],f[b "profile"]); put("codec",v); put("main_codec",v)
             # A raw MPEG-2 stream has no clock: the average is always 25 there, whatever the rate.
             v=(f["format.format_name"]=="mpegvideo" ? "" : rate(f[b "avg_frame_rate"])); if (v=="") v=rate(f[b "r_frame_rate"]); put("fps",v)
             v=f[b "tags.timecode"]; if (v=="") v=f["format.tags.timecode"]
             for (i=0;i<n && v=="";i++) v=f["streams.stream." i ".tags.timecode"]
             if (v ~ /^[0-9][0-9]:[0-9][0-9]:[0-9][0-9][:;.][0-9][0-9][0-9]?$/) put("start_tc",v) }
-        else put("kind","audio")
+        else { put("kind","audio")
+            # The codec name as ffprobe gives it (pcm_s16le), as P5Kit writes it.
+            v=f["streams.stream." as ".codec_name"]; put("main_codec",v=="unknown" ? "" : v) }
         if (as!="") { b="streams.stream." as "."; put("audio_codec",acodec(f[b "codec_name"]))
-            put("sample_rate",pint(f[b "sample_rate"])); put("channels",pint(f[b "channels"])) }
-        v=dsec(f["format.duration"]); put("duration_s",v); put("duration_text",dtext(v))
+            put("sample_rate",pint(f[b "sample_rate"])); put("channels",pint(f[b "channels"]))
+            v=pint(f[b "bits_per_raw_sample"]); if (v=="") v=pint(f[b "bits_per_sample"])
+            put("audio_summary",asum(pint(f[b "channels"]),pint(f[b "sample_rate"]),v)) }
+        v=dsec(f["format.duration"]); put("duration_s",v); put("duration_text",dtext(v)); put("duration_hms",dhms(v))
         # company_name and product_name are left out: in MXF they are the program that wrote the file.
         put("make",tag("com_apple_quicktime_make make com_android_manufacturer com_apple_proapps_image__tiff__make"))
         put("model",tag("com_apple_quicktime_model model com_android_model com_apple_proapps_image__tiff__model"))
@@ -359,7 +371,7 @@ one_file() {
         if [ -z "$FFPROBE" ]; then reason="ffprobe not found"
         else
             timed ffprobe "$TMP/ff" "$FFPROBE" -v error -protocol_whitelist file -show_entries \
-                "format=format_name,duration:format_tags:stream=codec_name,profile,codec_type,width,height,avg_frame_rate,r_frame_rate,sample_rate,channels:stream_tags:stream_disposition=attached_pic" \
+                "format=format_name,duration:format_tags:stream=codec_name,profile,codec_type,width,height,avg_frame_rate,r_frame_rate,sample_rate,channels,bits_per_sample,bits_per_raw_sample:stream_tags:stream_disposition=attached_pic" \
                 -of flat -i "$f"
             rc=$?; used="ffprobe"
             if [ $rc = 124 ]; then reason="ffprobe stopped at the ${S_LIMIT}s limit"

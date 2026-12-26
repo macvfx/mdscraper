@@ -43,11 +43,13 @@ Test mode shows the extracted metadata and the exact output P5 would receive. It
 lists and optional Archiware P5 archiving. Its public documentation and releases are in the MHL repository.
 
 CopyTrust generates its own media metadata and, when enabled, previews for P5. It also adds `CT_*` (CopyTrust) archive index fields,
-including media properties such as `CT_FRAME` and `CT_CODEC`, plus copy-verification details such as `CT_ASSET`, `CT_XXH64`, `CT_STATE`
-and `CT_CARD`.
+including media properties such as `CT_FRAME`, `CT_CODEC`, `CT_DUR` and `CT_AUDIO`, plus copy-verification details such as
+`CT_ASSET`, `CT_XXH64`, `CT_STATE` and `CT_CARD`.
 
 The `--map copytrust` option uses [`copytrust.map`](copytrust.map) to write media properties into those same index fields for files
-archived through other workflows. It does not recreate CopyTrust's verification evidence or write its asset, hash, state or card fields.
+archived through other workflows, sound files included. A sound file's `CT_CODEC` is the name ffprobe gives it (`pcm_s16le`, `aac`);
+CopyTrust itself writes `LPCM` or `AAC`, so a search may need both. The map does not recreate CopyTrust's
+verification evidence or write its asset, hash, state or card fields.
 For archives submitted by CopyTrust, use a P5 plan without its own preview or metadata scripts, since CopyTrust supplies these itself.
 See the [CopyTrust User Guide](https://github.com/macvfx/MHL/blob/main/copytrust/CopyTrust_UserGuide.md) for P5 setup and field definitions.
 
@@ -92,6 +94,8 @@ To inspect metadata across a folder and measure processing times on your storage
 - Automated tests using generated media and simulated tools.
 - P5 8.0.6 on macOS: metadata was read back correctly after archiving through P5's web interface and through app-submitted jobs.
   `source_path` matched byte for byte, including braces, `$`, brackets and accented characters.
+- P5 8.0.6 with 0.6.2 and `copytrust.map`: codec, duration and audio were read back as sent for a WAV and for video with and without
+  sound. A field the index does not have was dropped and the rest kept. Other sound formats are covered by the automated tests only.
 - About 1,400 files on SAN and NAS storage, without P5: median processing times were 87 ms per file on the SAN and 118 ms on the NAS.
   The slowest file took 0.43 seconds and was 111 GB.
 
