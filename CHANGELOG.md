@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.2 (beta, not released)
+## 0.6.2 (beta)
 
 ### Fixes
 
